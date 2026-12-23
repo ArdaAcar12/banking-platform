@@ -1,10 +1,12 @@
 package com.bank.banking_platform.account.controller;
 
+import com.bank.banking_platform.auth.exception.AuthenticationException;
 import com.bank.banking_platform.account.dto.AccountListResponse;
 import com.bank.banking_platform.account.dto.AccountRequest;
 import com.bank.banking_platform.account.dto.AccountResponse;
+import com.bank.banking_platform.account.dto.DepositRequest;
+import com.bank.banking_platform.account.dto.DepositResponse;
 import com.bank.banking_platform.account.service.AccountService;
-import com.bank.banking_platform.auth.exception.AuthenticationException;
 import com.bank.banking_platform.auth.security.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -18,6 +20,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -104,9 +107,35 @@ public class AccountController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    @Operation(
+        summary = "Hesaba para yatır",
+        description = "ADMIN kullanıcısı tarafından yapılır. Müşteriye aid hesabın bakiyesine istenen miktar eklenir. Double-entry ledger uygulanır."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Yatırım başarılı",
+            content = @Content(schema = @Schema(implementation = DepositResponse.class))),
+        @ApiResponse(responseCode = "400", description = "Geçersiz miktar / pasif hesap",
+            content = @Content(schema = @Schema(implementation = com.bank.banking_platform.auth.dto.ApiError.class))),
+        @ApiResponse(responseCode = "403", description = "Yetersiz yetki - sadece ADMIN yapabilir",
+            content = @Content(schema = @Schema(implementation = com.bank.banking_platform.auth.dto.ApiError.class))),
+        @ApiResponse(responseCode = "404", description = "Hesap bulunamadı",
+            content = @Content(schema = @Schema(implementation = com.bank.banking_platform.auth.dto.ApiError.class))),
+    })
+    @SecurityRequirement(name = "bearerAuth")
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/{accountId}/deposit")
+    public ResponseEntity<DepositResponse> deposit(
+            @PathVariable UUID accountId,
+            @Valid @RequestBody DepositRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        UUID currentUserId = userDetails.getId();
+        DepositResponse response = accountService.deposit(currentUserId, accountId, request.getAmount(), request.getDescription());
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
     private UUID resolveCurrentUserId(CustomUserDetails userDetails) {
         if (userDetails == null) {
-            throw new AuthenticationException("Oturum bulunamadı.");
+            throw new com.bank.banking_platform.auth.exception.AuthenticationException("Oturum bulunamadı.");
         }
         return userDetails.getId();
     }

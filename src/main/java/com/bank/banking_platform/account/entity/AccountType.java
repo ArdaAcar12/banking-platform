@@ -6,5 +6,6 @@ package com.bank.banking_platform.account.entity;
  */
 public enum AccountType {
     CURRENT,
-    SAVINGS
+    SAVINGS,
+    SYSTEM
 }

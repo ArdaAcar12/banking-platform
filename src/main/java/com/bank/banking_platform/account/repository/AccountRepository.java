@@ -34,4 +34,10 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
         @Param("accountType") AccountType accountType,
         @Param("currency") String currency
     );
+
+    @Query("SELECT COUNT(a) FROM Account a WHERE a.accountType != 'SYSTEM' AND a.user IS NOT NULL")
+    Long countExcludingSystemAccounts();
+
+    @Query("SELECT a FROM Account a WHERE a.accountType != 'SYSTEM' AND a.user IS NOT NULL")
+    List<Account> findAllExcludingSystemAccounts();
 }

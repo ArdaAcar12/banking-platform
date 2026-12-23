@@ -15,6 +15,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -32,9 +33,10 @@ import lombok.Setter;
  *   <li>Primary key UUID'dir.</li>
  *   <li>Hesap numarası ve IBAN benzersizdir.</li>
  *   <li>Bakiye ve kullanılabilir bakiye {@link BigDecimal} ile saklanır.</li>
- *   <li>Hesap sahibi kullanıcıyla foreign key ile ilişkilendirilir.</li>
+ *   <li>Hesap sahibi kullanıcısıyla foreign key ile ilişkilendirilir.</li>
  *   <li>Hesap sahibi değişikliği yapılmaz (user immutable).</li>
  * </ul>
+ * </p>
  */
 @Entity
 @Table(
@@ -55,8 +57,8 @@ public class Account {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "user_id", nullable = true)
     private User user;
 
     @Column(name = "account_number", nullable = false, length = 34, unique = true)
@@ -87,6 +89,10 @@ public class Account {
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Integer version;
 
     @PrePersist
     protected void onCreate() {
