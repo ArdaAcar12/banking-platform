@@ -15,7 +15,7 @@ import { LoadingState } from '@/components/dashboard/LoadingState'
 
 import { demoUser } from '@/data/dashboard'
 
-import { CreditCard, Send, Clock, BarChart3 } from 'lucide-react'
+import { CreditCard, Send, Clock, BarChart3, Plus, Minus } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 
 export function DashboardPage() {
@@ -163,32 +163,29 @@ export function DashboardPage() {
       <DashboardSection title="Hızlı İşlemler" subtitle="Çok kullanılan bankacılık işlemlerine erişim">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
           <QuickActionCard
-            title="Para Gönder"
-            icon={Send}
-            onClick={() => {}}
-            disabled
+            title="Para Yatır"
+            icon={Plus}
+            onClick={() => navigate('/deposit')}
+          />
+          <QuickActionCard
+            title="Para Çek"
+            icon={Minus}
+            onClick={() => navigate('/withdrawal')}
           />
           <QuickActionCard
             title="Hesaplarım"
             icon={CreditCard}
-            onClick={() => navigate('/accounts')}
+            onClick={() => navigate('/accounts')} 
           />
           <QuickActionCard
-            title="Kartlarım"
-            icon={CreditCard}
-            onClick={() => {}}
-            disabled
+            title="Para Transferi"
+            icon={Send}
+            onClick={() => navigate('/transfer')} 
           />
           <QuickActionCard
             title="İşlem Geçmişi"
             icon={Clock}
-            onClick={() => navigate('/transactions')}
-          />
-          <QuickActionCard
-            title="Ödeme Yap"
-            icon={Send}
-            onClick={() => {}}
-            disabled
+            onClick={() => navigate('/transactions')} 
           />
         </div>
       </DashboardSection>

@@ -1,6 +1,5 @@
 package com.bank.banking_platform.account.controller;
 
-import com.bank.banking_platform.auth.exception.AuthenticationException;
 import com.bank.banking_platform.account.dto.AccountListResponse;
 import com.bank.banking_platform.account.dto.AccountRequest;
 import com.bank.banking_platform.account.dto.AccountResponse;
@@ -9,6 +8,8 @@ import com.bank.banking_platform.account.dto.DepositResponse;
 import com.bank.banking_platform.account.dto.WithdrawalRequest;
 import com.bank.banking_platform.account.dto.WithdrawalResponse;
 import com.bank.banking_platform.account.service.AccountService;
+import com.bank.banking_platform.auth.dto.ApiError;
+import com.bank.banking_platform.auth.exception.AuthenticationException;
 import com.bank.banking_platform.auth.security.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -130,7 +131,7 @@ public class AccountController {
             @PathVariable UUID accountId,
             @Valid @RequestBody DepositRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        UUID currentUserId = userDetails.getId();
+        UUID currentUserId = resolveCurrentUserId(userDetails);
         DepositResponse response = accountService.deposit(currentUserId, accountId, request.getAmount(), request.getDescription());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -156,14 +157,14 @@ public class AccountController {
             @PathVariable UUID accountId,
             @Valid @RequestBody WithdrawalRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        UUID currentUserId = userDetails.getId();
+        UUID currentUserId = resolveCurrentUserId(userDetails);
         WithdrawalResponse response = accountService.withdraw(currentUserId, accountId, request.getAmount(), request.getDescription());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     private UUID resolveCurrentUserId(CustomUserDetails userDetails) {
         if (userDetails == null) {
-            throw new com.bank.banking_platform.auth.exception.AuthenticationException("Oturum bulunamadı.");
+            throw new AuthenticationException("Oturum bulunamadı.");
         }
         return userDetails.getId();
     }

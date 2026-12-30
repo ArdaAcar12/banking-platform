@@ -9,17 +9,17 @@ import com.nimbusds.jose.crypto.MACVerifier;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import jakarta.annotation.PostConstruct;
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.text.ParseException;
 import java.util.Base64;
 import java.util.Date;
 import java.util.UUID;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Service;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
 
 /**
  * JWT Access Token işlemlerini yönetir.
@@ -73,39 +73,25 @@ public class JwtService {
     }
 
     public String generateAccessToken(User user) {
-        try {
-            Date now = new Date();
-            Date expiry = new Date(now.getTime() + accessExpirationSeconds * 1000);
-
-            JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .issuer(issuer)
-                .subject(user.getId().toString())
-                .issueTime(now)
-                .expirationTime(expiry)
-                .claim("username", user.getUsername())
-                .claim("role", user.getRole().name())
-                .build();
-
-            SignedJWT signedJWT = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
-            signedJWT.sign(new MACSigner(secretKey()));
-            return signedJWT.serialize();
-        } catch (JOSEException ex) {
-            throw new JwtException("Access token imzalanamadı.", ex);
-        }
+        return generateAccessToken(user.getId().toString(), user.getUsername(), user.getRole().name());
     }
 
     public String generateAccessToken(CustomUserDetails userDetails) {
+        return generateAccessToken(userDetails.getId().toString(), userDetails.getUsername(), userDetails.getRole().name());
+    }
+
+    private String generateAccessToken(String subject, String username, String role) {
         try {
             Date now = new Date();
             Date expiry = new Date(now.getTime() + accessExpirationSeconds * 1000);
 
             JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .issuer(issuer)
-                .subject(userDetails.getId().toString())
+                .subject(subject)
                 .issueTime(now)
                 .expirationTime(expiry)
-                .claim("username", userDetails.getUsername())
-                .claim("role", userDetails.getRole().name())
+                .claim("username", username)
+                .claim("role", role)
                 .build();
 
             SignedJWT signedJWT = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);

@@ -41,3 +41,47 @@ export interface OpenAccountRequest {
   accountType: AccountType;
   currency: string;
 }
+
+export interface DepositRequest {
+  amount: number;
+  description?: string;
+}
+
+export interface DepositResponse {
+  transactionId: string;
+  accountId: string;
+  amount: number;
+  newBalance: number;
+  status: string;
+  createdAt: string;
+}
+
+export interface WithdrawalRequest {
+  amount: number;
+  description?: string;
+}
+
+export interface WithdrawalResponse {
+  transactionId: string;
+  accountId: string;
+  amount: number;
+  newBalance: number;
+  status: string;
+  createdAt: string;
+}
+
+export interface TransferRequest {
+  toAccountId: string;
+  amount: number;
+  description?: string;
+}
+
+export interface TransferResponse {
+  transactionId: string;
+  fromAccountId: string;
+  toAccountId: string;
+  amount: number;
+  newBalance: number;
+  status: string;
+  createdAt: string;
+}

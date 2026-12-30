@@ -10,6 +10,9 @@ import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
 import { ProfilePage } from '@/features/profile/pages/ProfilePage'
 import { UserListPage } from '@/features/admin/pages/UserListPage'
 import { AccountsPage } from '@/features/dashboard/pages/AccountsPage'
+import { DepositPage } from '@/features/dashboard/pages/DepositPage'
+import { WithdrawalPage } from '@/features/dashboard/pages/WithdrawalPage'
+import { TransferPage } from '@/features/dashboard/pages/TransferPage'
 import { TransactionHistoryPage } from '@/features/dashboard/pages/TransactionHistoryPage'
 import { ComingSoonPage } from '@/features/dashboard/pages/ComingSoonPage'
 
@@ -40,25 +43,26 @@ export default function App() {
           element={<PrivateRoute><ProfilePage /></PrivateRoute>}
         />
 
-        {/* Coming soon modules (protected) */}
+        {/* Para işlemleri (gerçek backend entegrasyonu) */}
         <Route
           path="accounts"
           element={<PrivateRoute><AccountsPage /></PrivateRoute>}
         />
         <Route
-          path="transactions"
-          element={<PrivateRoute><TransactionHistoryPage /></PrivateRoute>}
+          path="deposit"
+          element={<PrivateRoute><DepositPage /></PrivateRoute>}
         />
         <Route
-          path="transfers"
-          element={
-            <PrivateRoute>
-              <ComingSoonPage
-                moduleName="Para Transferi"
-                description="Hesaplar arası para transferi ve havale işlemleri yakında eklenecektir."
-              />
-            </PrivateRoute>
-          }
+          path="withdrawal"
+          element={<PrivateRoute><WithdrawalPage /></PrivateRoute>}
+        />
+        <Route
+          path="transfer"
+          element={<PrivateRoute><TransferPage /></PrivateRoute>}
+        />
+        <Route
+          path="transactions"
+          element={<PrivateRoute><TransactionHistoryPage /></PrivateRoute>}
         />
         <Route
           path="cards"

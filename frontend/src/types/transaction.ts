@@ -28,3 +28,19 @@ export interface TransactionFilters {
   startDate?: string;
   endDate?: string;
 }
+
+export interface TransferRequest {
+  toAccountId: string;
+  amount: number;
+  description?: string;
+}
+
+export interface TransferResponse {
+  transactionId: string;
+  fromAccountId: string;
+  toAccountId: string;
+  amount: number;
+  newBalance: number;
+  status: string;
+  createdAt: string;
+}

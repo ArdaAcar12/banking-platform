@@ -29,7 +29,6 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.http.HttpStatus;
 
 /**
  * Hesap iş mantığını yönetir.
@@ -189,7 +188,6 @@ public class AccountService {
         clearingAccount.setBalance(clearingAccount.getBalance().add(amount));
 
         // 7. FinancialTransaction oluşturma (DEPOSIT tipi, COMPLETED status)
-// Benzersiz reference number için UUID kullanıyoruz - collision prevention
         String refNumber = "DEP-" + UUID.randomUUID();
         FinancialTransaction transaction = FinancialTransaction.builder()
             .referenceNumber(refNumber)
@@ -329,24 +327,7 @@ public class AccountService {
         account.setBalance(account.getBalance().subtract(amount));
         // availableBalance azaltma
         account.setAvailableBalance(account.getAvailableBalance().subtract(amount));
-        // Sistem clearing account bakiyesi DECREASE... wait, let me check the deposit behavior.
-
-        // Actually, from the deposit implementation:
-        // - deposit INCREASES both balance and availableBalance on customer account
-        // - deposit INCREASES clearing account balance
-        // - For withdrawal, we need to DECREASE both on customer account
-        // - And for clearing account, let me re-check the deposit behavior
-
-        // From deposit (lines 183-187):
-        // account.setBalance(account.getBalance().add(amount));
-        // account.setAvailableBalance(account.getAvailableBalance().add(amount));
-        // clearingAccount.setBalance(clearingAccount.getBalance().add(amount));
-
-        // So for withdrawal, the opposite:
-        // customer account: balance -= amount, availableBalance -= amount
-        // clearing account: balance -= amount (reverse of deposit)
-
-        // Clearing account bakiyesi düşürülür (yatırım ters işlemi)
+        // Sistem clearing account bakiyesi düşürülür (yatırımın tersi işlem)
         clearingAccount.setBalance(clearingAccount.getBalance().subtract(amount));
 
         // 10. FinancialTransaction oluşturma (WITHDRAWAL tipi, COMPLETED status)

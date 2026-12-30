@@ -1,12 +1,13 @@
 package com.bank.banking_platform.transaction.controller;
 
-import com.bank.banking_platform.account.repository.AccountRepository;
+import com.bank.banking_platform.auth.dto.ApiError;
+import com.bank.banking_platform.auth.exception.AuthenticationException;
+import com.bank.banking_platform.auth.security.CustomUserDetails;
 import com.bank.banking_platform.transaction.dto.TransactionListResponse;
 import com.bank.banking_platform.transaction.dto.TransactionResponse;
 import com.bank.banking_platform.transaction.entity.TransactionStatus;
 import com.bank.banking_platform.transaction.entity.TransactionType;
 import com.bank.banking_platform.transaction.service.TransactionService;
-import com.bank.banking_platform.auth.security.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -29,21 +30,20 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequestMapping(path = "/api/v1/transactions", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Transactions", description = "İşlem geçmişi işlemleri (listeleme, detay, filtreleme)")
 public class TransactionController {
 
     private final TransactionService transactionService;
-    private final AccountRepository accountRepository;
 
     public TransactionController(
-        TransactionService transactionService,
-        AccountRepository accountRepository
+        TransactionService transactionService
     ) {
         this.transactionService = transactionService;
-        this.accountRepository = accountRepository;
     }
 
     @Operation(
@@ -54,11 +54,11 @@ public class TransactionController {
         @ApiResponse(responseCode = "200", description = "İşlem listesi",
             content = @Content(schema = @Schema(implementation = TransactionListResponse.class))),
         @ApiResponse(responseCode = "400", description = "Geçersiz istek parametreleri",
-            content = @Content(schema = @Schema(implementation = com.bank.banking_platform.auth.dto.ApiError.class))),
+            content = @Content(schema = @Schema(implementation = ApiError.class))),
         @ApiResponse(responseCode = "401", description = "Kimlik doğrulaması gerekli",
-            content = @Content(schema = @Schema(implementation = com.bank.banking_platform.auth.dto.ApiError.class)))
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    @GetMapping("/api/v1/transactions")
+    @GetMapping
     public ResponseEntity<TransactionListResponse> listTransactions(
         @AuthenticationPrincipal CustomUserDetails userDetails,
         @RequestParam(required = false) TransactionType type,
@@ -83,7 +83,7 @@ public class TransactionController {
         return ResponseEntity.ok(response);
     }
 
-    @GetMapping("/api/v1/accounts/{accountId}/transactions")
+    @GetMapping("/accounts/{accountId}/transactions")
     public ResponseEntity<TransactionListResponse> listTransactionsByAccount(
         @AuthenticationPrincipal CustomUserDetails userDetails,
         @PathVariable UUID accountId
@@ -103,13 +103,13 @@ public class TransactionController {
         @ApiResponse(responseCode = "200", description = "İşlem detayı",
             content = @Content(schema = @Schema(implementation = TransactionResponse.class))),
         @ApiResponse(responseCode = "401", description = "Kimlik doğrulaması gerekli",
-            content = @Content(schema = @Schema(implementation = com.bank.banking_platform.auth.dto.ApiError.class))),
+            content = @Content(schema = @Schema(implementation = ApiError.class))),
         @ApiResponse(responseCode = "403", description = "Yetkisiz erişim",
-            content = @Content(schema = @Schema(implementation = com.bank.banking_platform.auth.dto.ApiError.class))),
+            content = @Content(schema = @Schema(implementation = ApiError.class))),
         @ApiResponse(responseCode = "404", description = "İşlem bulunamadı",
-            content = @Content(schema = @Schema(implementation = com.bank.banking_platform.auth.dto.ApiError.class)))
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    @GetMapping("/api/v1/transactions/{id}")
+    @GetMapping("/{id}")
     public ResponseEntity<TransactionResponse> getTransaction(
         @AuthenticationPrincipal CustomUserDetails userDetails,
         @PathVariable UUID id
@@ -121,8 +121,7 @@ public class TransactionController {
 
     private UUID resolveCurrentUserId(CustomUserDetails userDetails) {
         if (userDetails == null) {
-            throw new com.bank.banking_platform.auth.exception.AuthenticationException(
-                "Oturum bulunamadı.");
+            throw new AuthenticationException("Oturum bulunamadı.");
         }
         return userDetails.getId();
     }

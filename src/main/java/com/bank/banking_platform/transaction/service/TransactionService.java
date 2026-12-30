@@ -39,7 +39,7 @@ public class TransactionService {
 
     private final FinancialTransactionRepository transactionRepository;
     private final LedgerEntryRepository ledgerEntryRepository;
-    private final com.bank.banking_platform.account.repository.AccountRepository accountRepository;
+    private final AccountRepository accountRepository;
 
     /**
      * Kullanıcının tüm hesaplarına ait işlemleri sayfalı olarak listeler.
