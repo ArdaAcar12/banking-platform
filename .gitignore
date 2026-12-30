@@ -90,3 +90,16 @@ coverage/
 frontend/vite.config.js
 frontend/vite.config.d.ts
 
+# Temporary build / test output files (geçici çıktı dosyaları)
+compile_*.txt
+test_*.txt
+tmp_*.txt
+full_output.txt
+mvn_test_output.txt
+withdrawal_test_log.txt
+backups/
+query/
+*.bak
+*.disabled
+*.broken
+

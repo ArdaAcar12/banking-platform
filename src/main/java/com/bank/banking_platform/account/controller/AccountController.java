@@ -6,6 +6,8 @@ import com.bank.banking_platform.account.dto.AccountRequest;
 import com.bank.banking_platform.account.dto.AccountResponse;
 import com.bank.banking_platform.account.dto.DepositRequest;
 import com.bank.banking_platform.account.dto.DepositResponse;
+import com.bank.banking_platform.account.dto.WithdrawalRequest;
+import com.bank.banking_platform.account.dto.WithdrawalResponse;
 import com.bank.banking_platform.account.service.AccountService;
 import com.bank.banking_platform.auth.security.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
@@ -130,6 +132,32 @@ public class AccountController {
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         UUID currentUserId = userDetails.getId();
         DepositResponse response = accountService.deposit(currentUserId, accountId, request.getAmount(), request.getDescription());
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @Operation(
+        summary = "Hesaba para çek",
+        description = "CUSTOMER kullanıcısı kendi hesabından para çekebilir. Double-entry ledger uygulanır."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Çekim başarılı",
+            content = @Content(schema = @Schema(implementation = WithdrawalResponse.class))),
+        @ApiResponse(responseCode = "400", description = "Geçersiz miktar / yetersiz bakiye / pasif hesap",
+            content = @Content(schema = @Schema(implementation = com.bank.banking_platform.auth.dto.ApiError.class))),
+        @ApiResponse(responseCode = "403", description = "Yetersiz yetki - sadece CUSTOMER yapabilir",
+            content = @Content(schema = @Schema(implementation = com.bank.banking_platform.auth.dto.ApiError.class))),
+        @ApiResponse(responseCode = "404", description = "Hesap bulunamadı",
+            content = @Content(schema = @Schema(implementation = com.bank.banking_platform.auth.dto.ApiError.class))),
+    })
+    @SecurityRequirement(name = "bearerAuth")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @PostMapping("/{accountId}/withdraw")
+    public ResponseEntity<WithdrawalResponse> withdraw(
+            @PathVariable UUID accountId,
+            @Valid @RequestBody WithdrawalRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        UUID currentUserId = userDetails.getId();
+        WithdrawalResponse response = accountService.withdraw(currentUserId, accountId, request.getAmount(), request.getDescription());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

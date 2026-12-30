@@ -5,6 +5,8 @@ import com.bank.banking_platform.account.dto.AccountResponse;
 import com.bank.banking_platform.account.dto.AccountListResponse;
 import com.bank.banking_platform.account.dto.DepositRequest;
 import com.bank.banking_platform.account.dto.DepositResponse;
+import com.bank.banking_platform.account.dto.WithdrawalRequest;
+import com.bank.banking_platform.account.dto.WithdrawalResponse;
 import com.bank.banking_platform.account.entity.Account;
 import com.bank.banking_platform.account.entity.AccountStatus;
 import com.bank.banking_platform.account.entity.AccountType;
@@ -231,6 +233,166 @@ public class AccountService {
 
         // 11. Yanıt oluşturma - DepositResponse builder
         DepositResponse response = DepositResponse.builder()
+            .transactionId(savedTransaction.getId())
+            .accountId(account.getId())
+            .amount(amount)
+            .newBalance(account.getBalance())
+            .status(savedTransaction.getStatus())
+            .createdAt(savedTransaction.getCreatedAt())
+            .build();
+
+        return response;
+    }
+
+    /**
+     * CUSTOMER kullanıcısı tarafından yapılır.
+     * Müşteriye aid hesabın bakiyesinden istenen miktar düşürülür.
+     * Double-entry ledger: DEBIT müşteri hesabından, CREDIT sistem clearing hesabına.
+     * Tüm işlemler @Transactional içinde atomik olarak yürütülür.
+     * Optimistic locking Account.version kullanılarak sağlanır.
+     *
+     * @param userId          Oturumdan elde edilen CUSTOMER user ID'si
+     * @param accountId       Çekilecek hedef account ID'si
+     * @param amount          Çekilecek tutar (BigDecimal, > 0 required)
+     * @param description     Açıklama (opsiyonel)
+     * @return WithdrawalResponse çekme/operasyon detayları
+     * @throws ResourceNotFoundException account bulunamazsa
+     * @throws IllegalArgumentException miktar geçersiz veya bakiye yetersizse
+     */
+    @Transactional
+    public WithdrawalResponse withdraw(
+            UUID userId,
+            UUID accountId,
+            BigDecimal amount,
+            String description
+    ) {
+        // 1. Miktar validasyonu: null değil, pozitif ve máximo 2 ondalık basamak
+        if (amount == null) {
+            throw new IllegalArgumentException("Miktar null olamaz.");
+        }
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Miktar pozitif sayı olmalıdır.");
+        }
+        // Ondalık basamak kontrolü: 2'den fazla decimal place reddedilir
+        String amountStr = amount.stripTrailingZeros().toPlainString();
+        if (amountStr.contains(".")) {
+            int decimalPlaces = amountStr.length() - amountStr.indexOf('.') - 1;
+            if (decimalPlaces > 2) {
+                throw new IllegalArgumentException("Miktar en fazla 2 ondalık basamak içerebilir.");
+            }
+        }
+
+        // 2. Hesap varlık ve sahibilik kontrolü
+        Account account = accountRepository.findById(accountId)
+            .orElseThrow(() -> new ResourceNotFoundException("Hesap bulunamadı."));
+
+        // Hesap sahiplenme kontrolü: kullanıcı kendi hesabını çekebilir
+        if (!account.getUser().getId().equals(userId)) {
+            throw new IllegalArgumentException("Hesabınızın yetkisi yok.");
+        }
+
+        // 3. Hesap eligibilite kontrolü: sadece ACTIVE hesaplara çekim yapılabilir
+        // ve account_type CURRENT veya SAVINGS olmalı (SYSTEM hesaplar çekilemez)
+        if (account.getStatus() != AccountStatus.ACTIVE) {
+            throw new IllegalArgumentException("Pasif hesaba çekim yapılamaz.");
+        }
+        if (account.getAccountType() != AccountType.CURRENT && account.getAccountType() != AccountType.SAVINGS) {
+            throw new IllegalArgumentException("Sadece CURRENT ve SAVINGS hesaplarına çekim yapılabilir.");
+        }
+
+        // 4. Sistem clearing account'i bul (account_number = CLR000000001, account_type = SYSTEM, user_id IS NULL)
+        Account clearingAccount = accountRepository.findByAccountNumber("CLR000000001")
+            .filter(a -> a.getAccountType() == AccountType.SYSTEM && a.getUser() == null)
+            .orElseThrow(() -> new ResourceNotFoundException("Sistem clearing hesabı bulunamadı."));
+
+        // 5. Sistem account ile hedef account farklı mı kontrol ediliyor
+        if (account.getId().equals(clearingAccount.getId())) {
+            throw new IllegalArgumentException("Hesap kendisiyle çekim yapılamaz.");
+        }
+
+        // 6. Para birimi uyum kontrolü: clearing account'in CURRENT account ile aynı currency olmalı
+        if (!clearingAccount.getCurrency().equals(account.getCurrency())) {
+            throw new IllegalArgumentException("Hesap para birimi ile clearing account para birimi eşleşmiyor.");
+        }
+
+        // 7. Yetersiz bakiye kontrolü: available balance yetersizse hata ver
+        if (account.getAvailableBalance().compareTo(amount) < 0) {
+            throw new IllegalArgumentException("Yetersiz available bakiye.");
+        }
+
+        // 8. Yetersiz total balance kontrolü
+        if (account.getBalance().compareTo(amount) < 0) {
+            throw new IllegalArgumentException("Yetersiz total bakiye.");
+        }
+
+        // 9. Bakiye azaltma (BigDecimal subtraction - float/double kullanılmadı)
+        account.setBalance(account.getBalance().subtract(amount));
+        // availableBalance azaltma
+        account.setAvailableBalance(account.getAvailableBalance().subtract(amount));
+        // Sistem clearing account bakiyesi DECREASE... wait, let me check the deposit behavior.
+
+        // Actually, from the deposit implementation:
+        // - deposit INCREASES both balance and availableBalance on customer account
+        // - deposit INCREASES clearing account balance
+        // - For withdrawal, we need to DECREASE both on customer account
+        // - And for clearing account, let me re-check the deposit behavior
+
+        // From deposit (lines 183-187):
+        // account.setBalance(account.getBalance().add(amount));
+        // account.setAvailableBalance(account.getAvailableBalance().add(amount));
+        // clearingAccount.setBalance(clearingAccount.getBalance().add(amount));
+
+        // So for withdrawal, the opposite:
+        // customer account: balance -= amount, availableBalance -= amount
+        // clearing account: balance -= amount (reverse of deposit)
+
+        // Clearing account bakiyesi düşürülür (yatırım ters işlemi)
+        clearingAccount.setBalance(clearingAccount.getBalance().subtract(amount));
+
+        // 10. FinancialTransaction oluşturma (WITHDRAWAL tipi, COMPLETED status)
+        String refNumber = "WDR-" + UUID.randomUUID();
+        FinancialTransaction transaction = FinancialTransaction.builder()
+            .referenceNumber(refNumber)
+            .transactionType(TransactionType.WITHDRAWAL)
+            .status(TransactionStatus.COMPLETED)
+            .amount(amount)
+            .currency(account.getCurrency())
+            .description(description != null ? description : "Hesap çekimi")
+            .initiatedBy(userRepository.findById(userId).orElseThrow(() -> new ResourceNotFoundException("Kullanıcı bulunamadı.")))
+            .build();
+
+        FinancialTransaction savedTransaction = financialTransactionRepository.save(transaction);
+
+        // 11. Double-entry ledger entries oluşturma
+        // LedgerEntry 1: DEBIT müşteri hesabından (withdrawal direction)
+        LedgerEntry debitEntry = LedgerEntry.builder()
+            .transaction(savedTransaction)
+            .account(account)
+            .direction(LedgerDirection.DEBIT)
+            .amount(amount)
+            .currency(account.getCurrency())
+            .build();
+
+        // LedgerEntry 2: CREDIT sistem clearing account'e (withdrawal counterpart)
+        LedgerEntry creditEntry = LedgerEntry.builder()
+            .transaction(savedTransaction)
+            .account(clearingAccount)
+            .direction(LedgerDirection.CREDIT)
+            .amount(amount)
+            .currency(account.getCurrency())
+            .build();
+
+        // 12. Ledger entries kaydetme
+        ledgerEntryRepository.save(debitEntry);
+        ledgerEntryRepository.save(creditEntry);
+
+        // 13. Güncellenmiş account kaydetme (version Hibernate otomatik artırır)
+        accountRepository.save(account);
+        // Clearing account balance değişikliği de persist ediliyor
+        accountRepository.save(clearingAccount);
+
+        // 14. Yanıt oluşturma - WithdrawalResponse builder
+        WithdrawalResponse response = WithdrawalResponse.builder()
             .transactionId(savedTransaction.getId())
             .accountId(account.getId())
             .amount(amount)
