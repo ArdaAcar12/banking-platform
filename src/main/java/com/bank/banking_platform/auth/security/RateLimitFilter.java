@@ -14,7 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
-@Component
+// @Component — Rate limiting şu an devre dışı, SecurityConfig'de eklenmemiş
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final String[] RATE_LIMIT_ENDPOINTS = {

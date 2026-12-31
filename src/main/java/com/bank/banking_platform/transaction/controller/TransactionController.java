@@ -1,5 +1,7 @@
 package com.bank.banking_platform.transaction.controller;
 
+import com.bank.banking_platform.account.dto.TransferRequest;
+import com.bank.banking_platform.account.dto.TransferResponse;
 import com.bank.banking_platform.auth.dto.ApiError;
 import com.bank.banking_platform.auth.exception.AuthenticationException;
 import com.bank.banking_platform.auth.security.CustomUserDetails;
@@ -19,6 +21,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -26,9 +29,12 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -117,6 +123,33 @@ public class TransactionController {
         UUID currentUserId = resolveCurrentUserId(userDetails);
         TransactionResponse response = transactionService.getTransaction(currentUserId, id);
         return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+        summary = "Para transferi yap",
+        description = "CUSTOMER kullanıcısı kendi hesabından başka bir hesaba para transferi yapar. " +
+            "Double-entry ledger uygulanır (DEBIT kaynak, CREDIT hedef)."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Transfer başarılı",
+            content = @Content(schema = @Schema(implementation = TransferResponse.class))),
+        @ApiResponse(responseCode = "400", description = "Geçersiz miktar / yetersiz bakiye / aynı hesap / para birimi uyuşmazlığı",
+            content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "403", description = "Yetersiz yetki - sadece CUSTOMER yapabilir",
+            content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "404", description = "Kaynak veya hedef hesap bulunamadı",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = "bearerAuth")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @PostMapping("/transfer")
+    public ResponseEntity<TransferResponse> transfer(
+        @AuthenticationPrincipal CustomUserDetails userDetails,
+        @Valid @RequestBody TransferRequest request
+    ) {
+        UUID currentUserId = resolveCurrentUserId(userDetails);
+        TransferResponse response = transactionService.transfer(currentUserId, request.getFromAccountId(), request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     private UUID resolveCurrentUserId(CustomUserDetails userDetails) {
