@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { accountService } from '@/services/accountService'
 import { transactionService } from '@/services/transactionService'
-import type { TransferRequest } from '@/types/account'
+import type { TransferRequest } from '@/types/transaction'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { CardContent } from '@/components/ui/Card'
@@ -21,6 +21,7 @@ export function TransferPage() {
 
   const [fromAccountId, setFromAccountId] = useState<string>('')
   const [formData, setFormData] = useState<TransferRequest>({
+    fromAccountId: '',
     toAccountId: '',
     amount: 0,
     description: '',
@@ -44,7 +45,7 @@ export function TransferPage() {
       queryClient.invalidateQueries({ queryKey: ['accounts'] })
       queryClient.invalidateQueries({ queryKey: ['transactions'] })
       setFromAccountId('')
-      setFormData({ toAccountId: '', amount: 0, description: '' })
+      setFormData({ fromAccountId: '', toAccountId: '', amount: 0, description: '' })
       navigate('/dashboard')
     },
   })
@@ -58,7 +59,7 @@ export function TransferPage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!fromAccountId || !formData.toAccountId) return
-    transferMutation.mutate(formData)
+    transferMutation.mutate({ ...formData, fromAccountId })
   }
 
   if (isLoading) {

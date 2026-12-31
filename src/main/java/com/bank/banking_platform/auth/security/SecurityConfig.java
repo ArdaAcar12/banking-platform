@@ -21,6 +21,9 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.web.access.expression.WebExpressionAuthorizationManager;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import com.bank.banking_platform.common.idempotency.filter.IdempotencyFilter;
+import com.bank.banking_platform.common.idempotency.service.IdempotencyService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * Spring Security yapılandırması.
@@ -31,8 +34,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * Geliştirme profili (dev) içinde Swagger/OpenAPI endpoint'leri kimlik doğrulamasızdır.
  * Production'da bu endpoint'ler kimlik doğrulaması gerektirir.
  * <p>
- * Note: RateLimiterService ve RateLimitFilter devre dışı_bırakıldı; Redis yapılandırması
- * tamamlandığında yeniden eklenebilir. Bu sprintte Redis/Rate Limiting geliştirilmiyor.
+ * Rate limiting etkindir; auth endpoint'leri (login, register, refresh) için
+ * RateLimiterService/RateLimitFilter ile istek sınırı uygulanır.
  */
 @Configuration
 @EnableWebSecurity
@@ -43,15 +46,21 @@ public class SecurityConfig {
     private final JwtAuthenticationEntryPoint authenticationEntryPoint;
     private final JwtAccessDeniedHandler accessDeniedHandler;
     private final UserDetailsService userDetailsService;
+    private final IdempotencyService idempotencyService;
+    private final RateLimitFilter rateLimitFilter;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                           JwtAuthenticationEntryPoint authenticationEntryPoint,
                           JwtAccessDeniedHandler accessDeniedHandler,
-                          UserDetailsService userDetailsService) {
+                          UserDetailsService userDetailsService,
+                          IdempotencyService idempotencyService,
+                          RateLimitFilter rateLimitFilter) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.authenticationEntryPoint = authenticationEntryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
         this.userDetailsService = userDetailsService;
+        this.idempotencyService = idempotencyService;
+        this.rateLimitFilter = rateLimitFilter;
     }
 
     /**
@@ -60,7 +69,7 @@ public class SecurityConfig {
      * Production'da tüm istekler kimlik doğrulaması gerektirir.
      */
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, Environment env) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, Environment env, ObjectMapper objectMapper) throws Exception {
         boolean isDev = env.acceptsProfiles(org.springframework.core.env.Profiles.of("dev"));
 
         http
@@ -97,6 +106,8 @@ public class SecurityConfig {
                 .authenticationEntryPoint(authenticationEntryPoint)
                 .accessDeniedHandler(accessDeniedHandler)
             )
+            .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(idempotencyFilter(objectMapper), UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
@@ -145,5 +156,10 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    @Bean
+    public IdempotencyFilter idempotencyFilter(ObjectMapper objectMapper) {
+        return new IdempotencyFilter(idempotencyService, objectMapper);
     }
 }

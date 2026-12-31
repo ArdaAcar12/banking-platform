@@ -1,5 +1,6 @@
 package com.bank.banking_platform.auth.controller;
 
+import com.bank.banking_platform.auth.dto.AdminUpdateUserRequest;
 import com.bank.banking_platform.auth.dto.ApiError;
 import com.bank.banking_platform.auth.dto.UserResponse;
 import com.bank.banking_platform.auth.entity.User;
@@ -16,12 +17,16 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.UUID;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -83,5 +88,65 @@ public class AdminController {
         User user = userRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Kullanıcı bulunamadı."));
         return ResponseEntity.ok(userMapper.toResponse(user));
+    }
+
+    @Operation(
+        summary = "Kullanıcıyı güncelle",
+        description = "Belirtilen ID'ye sahip kullanıcının rolü, e-postası, kullanıcı adı, adı, soyadı ve durumunu günceller.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Kullanıcı güncellendi",
+            content = @Content(schema = @Schema(implementation = UserResponse.class))),
+        @ApiResponse(responseCode = "400", description = "Geçersiz istek / doğrulama hatası",
+            content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "403", description = "Yetkisiz erişim (ADMIN gerekli)",
+            content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "404", description = "Kullanıcı bulunamadı",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @PutMapping("/users/{id}")
+    public ResponseEntity<UserResponse> updateUser(
+        @Parameter(description = "Kullanıcı UUID'si") @PathVariable UUID id,
+        @Valid @RequestBody AdminUpdateUserRequest request) {
+        User user = userRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Kullanıcı bulunamadı."));
+
+        user.setRole(request.getRole());
+        user.setEmail(request.getEmail());
+        user.setUsername(request.getUsername());
+        user.setFirstName(request.getFirstName());
+        user.setLastName(request.getLastName());
+        if (request.getEnabled() != null) {
+            user.setEnabled(request.getEnabled());
+        }
+        if (request.getAccountNonLocked() != null) {
+            user.setAccountNonLocked(request.getAccountNonLocked());
+        }
+
+        User saved = userRepository.save(user);
+        return ResponseEntity.ok(userMapper.toResponse(saved));
+    }
+
+    @Operation(
+        summary = "Kullanıcıyı sil",
+        description = "Belirtilen ID'ye sahip kullanıcıyı veritabanından siler.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Kullanıcı silindi"),
+        @ApiResponse(responseCode = "403", description = "Yetkisiz erişim (ADMIN gerekli)",
+            content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "404", description = "Kullanıcı bulunamadı",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @DeleteMapping("/users/{id}")
+    public ResponseEntity<Void> deleteUser(
+        @Parameter(description = "Kullanıcı UUID'si") @PathVariable UUID id) {
+        if (!userRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Kullanıcı bulunamadı.");
+        }
+        userRepository.deleteById(id);
+        return ResponseEntity.noContent().build();
     }
 }

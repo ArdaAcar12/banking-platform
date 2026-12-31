@@ -30,6 +30,7 @@ export interface TransactionFilters {
 }
 
 export interface TransferRequest {
+  fromAccountId: string;
   toAccountId: string;
   amount: number;
   description?: string;
