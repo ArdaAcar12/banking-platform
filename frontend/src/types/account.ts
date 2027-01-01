@@ -2,6 +2,10 @@ export type AccountType = 'CURRENT' | 'SAVINGS';
 
 export type AccountStatus = 'ACTIVE' | 'FROZEN' | 'CLOSED';
 
+export interface AccountStatusUpdateRequest {
+  status: AccountStatus;
+}
+
 export interface Account {
   id: string;
   accountNumber: string;

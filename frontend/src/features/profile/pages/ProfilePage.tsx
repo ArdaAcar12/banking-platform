@@ -39,6 +39,12 @@ export function ProfilePage() {
     }
   }
 
+  const handleCancel = () => {
+    setEditing(false)
+    setFirstName(user.firstName)
+    setLastName(user.lastName)
+  }
+
   return (
     <div className="max-w-2xl space-y-8">
       <div>
@@ -58,27 +64,27 @@ export function ProfilePage() {
         <CardContent className="space-y-4">
           {editing ? (
             // Edit form
-            <div className="flex items-center gap-4">
-              <Input
-                placeholder="İsim"
-                value={firstName}
-                onValueChange={setFirstName}
-                error={false}
-                disabled={false}
-              />
-              <Input
-                placeholder="Soyisim"
-                value={lastName}
-                onValueChange={setLastName}
-                error={false}
-                disabled={false}
-              />
-            </div>
-            <div className="mt-4 flex gap-3">
-              <Button variant="secondary" onClick={handleCancel}>
-                İptal
-              </Button>
-              <Button onClick={handleSave}>Kaydet</Button>
+            <div>
+              <div className="flex items-center gap-4">
+                <Input
+                  placeholder="İsim"
+                  value={firstName}
+                  onValueChange={setFirstName}
+                  error={false}
+                  disabled={false}
+                />
+                <Input
+                  placeholder="Soyisim"
+                  value={lastName}
+                  onValueChange={setLastName}
+                  error={false}
+                  disabled={false}
+                />
+              </div>
+              <div className="mt-4 flex gap-3">
+                <Button variant="secondary" onClick={handleCancel}>İptal</Button>
+                <Button onClick={handleSave}>Kaydet</Button>
+              </div>
             </div>
           ) : (
             // Display view

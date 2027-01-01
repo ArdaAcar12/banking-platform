@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/dashboard/EmptyState'
 import { LoadingState } from '@/components/dashboard/LoadingState'
 import { RefreshCcw, Trash, Shield, Eye, EyeOff } from 'lucide-react'
 import type { UUID } from '@/types'
+import { AccountStatus } from '@/types/account'
 import { useEffect } from 'react'
 
 export function AccountsPage() {
@@ -52,7 +53,7 @@ export function AccountsPage() {
     }: {
       userId: UUID
       accountId: UUID
-      request: { status: string }
+      request: { status: AccountStatus }
     }) => accountService.updateAccountStatus(userId, accountId, request),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] })
