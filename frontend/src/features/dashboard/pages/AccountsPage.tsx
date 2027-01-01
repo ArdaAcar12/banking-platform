@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/features/auth/hooks/useAuth'
@@ -14,10 +14,12 @@ import { Badge } from '@/components/ui/Badge'
 import { Alert } from '@/components/ui/Alert'
 import { EmptyState } from '@/components/dashboard/EmptyState'
 import { LoadingState } from '@/components/dashboard/LoadingState'
-import { CreditCard, Plus, ArrowLeft } from 'lucide-react'
+import { RefreshCcw, Trash, Shield, Eye, EyeOff } from 'lucide-react'
+import type { UUID } from '@/types'
+import { useEffect } from 'react'
 
 export function AccountsPage() {
-  const { user, isLoading: authLoading } = useAuth()
+  const { user, isLoading: authLoading, updateProfile } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
@@ -38,17 +40,50 @@ export function AccountsPage() {
     retry: 1,
   })
 
-  const openAccountMutation = useMutation({
-    mutationFn: accountService.openAccount,
+  const isLoading = authLoading || accountsLoading
+  const accounts = data?.data ?? []
+
+  // Status update mutation
+  const [updateStatusMutation] = useMutation({
+    mutationFn: ({
+      userId,
+      accountId,
+      request,
+    }: {
+      userId: UUID
+      accountId: UUID
+      request: { status: string }
+    }) => accountService.updateAccountStatus(userId, accountId, request),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] })
-      setOpenForm(false)
-      setFormData({ accountType: 'CURRENT', currency: 'TRY' })
+    },
+    onError: (error) => {
+      console.error('Hesap durumu güncelleme hatası:', error)
     },
   })
 
-  const isLoading = authLoading || accountsLoading
-  const accounts = data?.data ?? []
+  const isStatusUpdating = updateStatusMutation.isPending
+
+  const [openStatusUpdateModal, setOpenStatusUpdateModal] = useState(false)
+  const [openStatusUpdateAccountId, setOpenStatusUpdateAccountId] = useState<UUID | null>(
+    null
+  )
+
+  const openStatusUpdate = useCallback(
+    (accountId: UUID, currentStatus: string) => {
+      setOpenStatusUpdateAccountId(accountId)
+      setOpenStatusUpdateModal(true)
+    },
+    []
+  )
+
+  useEffect(() => {
+    // Cleanup when component unmounts or modal closes
+    return () => {
+      setOpenStatusUpdateModal(false)
+      setOpenStatusUpdateAccountId(null)
+    }
+  }, [openStatusUpdateModal, openStatusUpdateAccountId])
 
   if (isLoading) {
     return <LoadingState />
@@ -87,16 +122,10 @@ export function AccountsPage() {
           </p>
         </div>
         <div className="flex items-end gap-3">
-          <Button
-            onClick={() => setOpenForm(true)}
-            variant="accent"
-          >
+          <Button onClick={() => setOpenForm(true)} variant="accent">
             <Plus className="h-4 w-4 mr-2" /> Yeni Hesap Aç
           </Button>
-          <Button
-            onClick={() => navigate('/dashboard')}
-            variant="outline"
-          >
+          <Button onClick={() => navigate('/dashboard')} variant="outline">
             <ArrowLeft className="h-4 w-4 mr-2" /> Geri Dön
           </Button>
         </div>
@@ -106,7 +135,7 @@ export function AccountsPage() {
         <EmptyState
           title="Henüz hesapınız yok"
           subtitle="Yeni bir hesap açmak için 'Yeni Hesap Aç' butonuna tıklayabilirsiniz."
-          icon={CreditCard}
+          icon={Shield}
           action={
             <Button variant="accent" onClick={() => setOpenForm(true)}>
               Yeni Hesap Aç
@@ -144,14 +173,14 @@ export function AccountsPage() {
                     <th className="px-6 py-4 text-xs font-medium text-text-secondary uppercase tracking-wider">
                       Durum
                     </th>
+                    <th className="px-6 py-4 text-right">
+                      İşlemler
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {accounts.map((acc) => (
-                    <tr
-                      key={acc.id}
-                      className="hover:bg-muted/50 transition-colors"
-                    >
+                    <tr key={acc.id} className="hover:bg-muted/50 transition-colors">
                       <td className="px-6 py-4">
                         <span className="text-sm font-medium text-text-primary">
                           {acc.accountType === 'CURRENT' ? 'Vadesiz' : 'Birikim'}
@@ -202,6 +231,20 @@ export function AccountsPage() {
                               ? 'Dondurulmuş'
                               : 'Kapalı'}
                         </Badge>
+                      </td>
+                      <td className="px-6 py-4">
+                        {isStatusUpdating ? (
+                          <RefreshCcw className="h-4 w-4 text-primary" />
+                        ) : (
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            onClick={() => openStatusUpdate(acc.id, acc.status)}
+                            title="Durum Güncelle"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -282,6 +325,69 @@ export function AccountsPage() {
                   disabled={openAccountMutation.isPending}
                 >
                   {openAccountMutation.isPending ? 'Oluşturuluyor...' : 'Hesap Oluştur'}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Status Update Form */}
+      {openStatusUpdateModal && (
+        <Card className="max-w-md mx-auto">
+          <CardHeader>
+            <CardTitle>Hesap Durumunu Güncelle</CardTitle>
+            <CardDescription>
+              Hesap durumunu değiştirmek için bir seçenek seçin.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={useCallback(
+                (e: React.FormEvent) => {
+                  e.preventDefault()
+                  const select = e.target.querySelector(
+                    'select'
+                  ) as HTMLSelectElement
+                  const status = select.value
+                  updateStatusMutation.mutate({
+                    userId: user!.id,
+                    accountId: openStatusUpdateAccountId!,
+                    request: { status },
+                  })
+                  setOpenStatusUpdateModal(false)
+                },
+                [user?.id, openStatusUpdateAccountId, updateStatusMutation]
+              )}
+              className="space-y-4"
+            >
+              <div className="space-y-3">
+                <label className="block text-xs font-medium text-text-secondary mb-1">
+                  Yeni Durum
+                </label>
+                <select
+                  className="w-full h-10 rounded-md border border-border bg-surface px-4 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent focus-visible:border-accent"
+                >
+                  <option value="ACTIVE">Aktif</option>
+                  <option value="FROZEN">Dondurulmuş</option>
+                  <option value="CLOSED">Kapalı</option>
+                </select>
+              </div>
+              <div className="flex items-end gap-3 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setOpenStatusUpdateModal(false)}
+                  disabled={isStatusUpdating}
+                >
+                  İptal
+                </Button>
+                <Button
+                  type="submit"
+                  variant="accent"
+                  disabled={isStatusUpdating}
+                >
+                  {isStatusUpdating ? 'Güncelleniyor...' : 'Güncelle'}
                 </Button>
               </div>
             </form>

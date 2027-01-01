@@ -149,8 +149,16 @@ export function useAuth() {
     }
   }, [])
 
-  const updateUser = useCallback((user: UserResponse) => {
-    setState((prev) => ({ ...prev, user }))
+  const updateProfile = useCallback(async (data: { firstName?: string; lastName?: string }) => {
+    setState((prev) => ({ ...prev, isLoading: true }))
+    try {
+      const response = await authService.updateProfile(data)
+      setState((prev) => ({ ...prev, user: response, isLoading: false }))
+      return response
+    } catch (error) {
+      setState((prev) => ({ ...prev, isLoading: false }))
+      throw error
+    }
   }, [])
 
   return {
@@ -159,6 +167,6 @@ export function useAuth() {
     register,
     refresh,
     logout,
-    updateUser,
+    updateProfile,
   }
 }

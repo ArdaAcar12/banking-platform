@@ -6,10 +6,13 @@ import { CardHeader } from '@/components/ui/Card'
 import { CardTitle } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { Alert } from '@/components/ui/Alert'
+import { Input } from '@/components/ui/Input'
+import { Button } from '@/components/ui/Button'
 import { Shield, Clock } from 'lucide-react'
+import { useState } from 'react'
 
 export function ProfilePage() {
-  const { user, isLoading, isAuthenticated } = useAuth()
+  const { user, isLoading, isAuthenticated, updateProfile } = useAuth()
 
   if (isLoading) {
     return null
@@ -17,6 +20,23 @@ export function ProfilePage() {
 
   if (!isAuthenticated || !user) {
     return <Alert variant="error">Kullanıcı bilgileri yüklenemedi.</Alert>
+  }
+
+  // Edit state
+  const [editing, setEditing] = useState(false)
+  const [firstName, setFirstName] = useState(user.firstName)
+  const [lastName, setLastName] = useState(user.lastName)
+
+  const handleSave = async () => {
+    try {
+      await updateProfile({ firstName, lastName })
+      setEditing(false)
+      // Reset to saved values after successful save
+      setFirstName(user.firstName)
+      setLastName(user.lastName)
+    } catch (error) {
+      console.error('Profil güncelleme hatası:', error)
+    }
   }
 
   return (
@@ -36,17 +56,55 @@ export function ProfilePage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-foreground text-lg font-bold">
-              {user.firstName.charAt(0)}{user.lastName.charAt(0)}
+          {editing ? (
+            // Edit form
+            <div className="flex items-center gap-4">
+              <Input
+                placeholder="İsim"
+                value={firstName}
+                onValueChange={setFirstName}
+                error={false}
+                disabled={false}
+              />
+              <Input
+                placeholder="Soyisim"
+                value={lastName}
+                onValueChange={setLastName}
+                error={false}
+                disabled={false}
+              />
             </div>
-            <div>
-              <h2 className="font-bold text-text-primary">
-                {user.firstName} {user.lastName}
-              </h2>
-              <p className="text-text-secondary">{user.username}</p>
+            <div className="mt-4 flex gap-3">
+              <Button variant="secondary" onClick={handleCancel}>
+                İptal
+              </Button>
+              <Button onClick={handleSave}>Kaydet</Button>
             </div>
-          </div>
+          ) : (
+            // Display view
+            <div className="flex items-center gap-4">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-foreground text-lg font-bold">
+                {user.firstName.charAt(0)}{user.lastName.charAt(0)}
+              </div>
+              <div>
+                <h2 className="font-bold text-text-primary">
+                  {user.firstName} {user.lastName}
+                </h2>
+                <p className="text-text-secondary">{user.username}</p>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Hesap Bilgileri</CardTitle>
+          <CardDescription>
+            Kullanıcı bilgileriniz ve hesap durumunuz.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-1">
               <p className="text-xs font-medium text-text-secondary">E-posta</p>
@@ -64,10 +122,7 @@ export function ProfilePage() {
               <p className="text-xs font-medium text-text-secondary">Hesap Durumu</p>
               <span className={`flex items-center gap-1.5`}>
                 <span
-                  className={`h-2.5 w-2.5 rounded-full ${
-                    user.enabled ? 'bg-success' : 'bg-error'
-                  }`}
-                />
+                  className={`h-2.5 w-2.5 rounded-full ${user.enabled ? 'bg-success' : 'bg-error'}`} />
                 {user.enabled ? 'Etkin' : 'Devre Dışı'}
               </span>
             </div>
@@ -75,10 +130,7 @@ export function ProfilePage() {
               <p className="text-xs font-medium text-text-secondary">Hesap Kilidi</p>
               <span className={`flex items-center gap-1.5`}>
                 <span
-                  className={`h-2.5 w-2.5 rounded-full ${
-                    user.accountNonLocked ? 'bg-success' : 'bg-error'
-                  }`}
-                />
+                  className={`h-2.5 w-2.5 rounded-full ${user.accountNonLocked ? 'bg-success' : 'bg-error'}`} />
                 {user.accountNonLocked ? 'Kilitli Değil' : 'Kilitli'}
               </span>
             </div>
@@ -123,6 +175,19 @@ export function ProfilePage() {
           </p>
         </CardDescription>
       </Card>
+
+      {/* Profile edit button - shown when not editing */}
+      {!editing && (
+        <div className="mt-6">
+          <Button
+            variant="outline"
+            onClick={() => setEditing(true)}
+            className="w-full"
+          >
+            Profil Güncelle
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

@@ -3,6 +3,7 @@ import type {
   AccountListResponse,
   AccountRequest,
   AccountResponse,
+  AccountStatusUpdateRequest,
 } from '@/types/account'
 
 const ACCOUNTS_BASE = '/api/v1/accounts'
@@ -16,6 +17,19 @@ export const accountService = {
 
   openAccount: (data: AccountRequest): Promise<AccountResponse> =>
     apiClient.post(`${ACCOUNTS_BASE}`, data).then((r) => r.data),
+
+  updateAccountStatus: ({
+    userId,
+    accountId,
+    request,
+  }: {
+    userId: string
+    accountId: string
+    request: AccountStatusUpdateRequest
+  }) =>
+    apiClient
+      .put(`${ACCOUNTS_BASE}/${accountId}/status`, request)
+      .then((r) => r.data),
 }
 
 export default accountService
