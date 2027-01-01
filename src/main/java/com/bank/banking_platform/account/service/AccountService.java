@@ -1,6 +1,7 @@
 package com.bank.banking_platform.account.service;
 
 import com.bank.banking_platform.account.dto.AccountRequest;
+import com.bank.banking_platform.account.dto.AccountStatusUpdateRequest;
 import com.bank.banking_platform.account.dto.AccountResponse;
 import com.bank.banking_platform.account.dto.AccountListResponse;
 import com.bank.banking_platform.account.entity.Account;
@@ -99,6 +100,31 @@ public class AccountService {
 
         Account saved = accountRepository.save(account);
         return toResponse(saved);
+    }
+
+    /***
+     * Giriş yapmış kullanıcının hesabının durumunu günceller.
+     * Sadece hesap sahibi erişebilir. STATUS değişkeni sadece ACTIVE, FROZEN, CLOSED olabilir.
+     * @param userId current user id
+     * @param accountId target account id
+     * @param request status güncelleme isteği
+     * @return Güncellenmiş AccountResponse
+     */
+    @Transactional
+    public AccountResponse updateAccountStatus(UUID userId, UUID accountId, AccountStatusUpdateRequest request) {
+        Account account = accountRepository.findByUserIdAndId(userId, accountId)
+            .orElseThrow(() -> new ResourceNotFoundException("Hesap bulunamadı."));
+
+        // Status değerinin geçerli olduğunu doğrulayın
+        try {
+            AccountStatus.valueOf(request.getStatus().name());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Geçersiz hesap durumu: " + request.getStatus());
+        }
+
+        account.setStatus(AccountStatus.valueOf(request.getStatus().name()));
+        Account updated = accountRepository.save(account);
+        return toResponse(updated);
     }
 
     private AccountResponse toResponse(Account account) {

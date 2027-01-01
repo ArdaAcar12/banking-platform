@@ -2,6 +2,7 @@ package com.bank.banking_platform.account.controller;
 
 import com.bank.banking_platform.account.dto.AccountListResponse;
 import com.bank.banking_platform.account.dto.AccountRequest;
+import com.bank.banking_platform.account.dto.AccountStatusUpdateRequest;
 import com.bank.banking_platform.account.dto.AccountResponse;
 import com.bank.banking_platform.account.service.AccountService;
 import com.bank.banking_platform.auth.exception.AuthenticationException;
@@ -102,6 +103,32 @@ public class AccountController {
         UUID currentUserId = resolveCurrentUserId(userDetails);
         AccountResponse response = accountService.openAccount(currentUserId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @Operation(
+        summary = "Hesap durumunu güncelle",
+        description = "Giriş yapmış kullanıcının hesabının durumunu (ACTIVE, FROZEN, CLOSED) günceller."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Hesap durumu güncellendi",
+            content = @Content(schema = @Schema(implementation = AccountResponse.class))),
+        @ApiResponse(responseCode = "400", description = "Geçersiz istek / durumu",
+            content = @Content(schema = @Schema(implementation = com.bank.banking_platform.auth.dto.ApiError.class))),
+        @ApiResponse(responseCode = "401", description = "Kimlik doğrulaması gerekli",
+            content = @Content(schema = @Schema(implementation = com.bank.banking_platform.auth.dto.ApiError.class))),
+        @ApiResponse(responseCode = "403", description = "Yetkisiz erişim - sadece hesap sahibi",
+            content = @Content(schema = @Schema(implementation = com.bank.banking_platform.auth.dto.ApiError.class))),
+        @ApiResponse(responseCode = "404", description = "Hesap bulunamadı",
+            content = @Content(schema = @Schema(implementation = com.bank.banking_platform.auth.dto.ApiError.class)))
+    })
+    @PutMapping("/{id}/status")
+    public ResponseEntity<AccountResponse> updateAccountStatus(
+            @PathVariable UUID id,
+            @Valid @RequestBody AccountStatusUpdateRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        UUID currentUserId = resolveCurrentUserId(userDetails);
+        AccountResponse response = accountService.updateAccountStatus(currentUserId, id, request);
+        return ResponseEntity.ok(response);
     }
 
     private UUID resolveCurrentUserId(CustomUserDetails userDetails) {
