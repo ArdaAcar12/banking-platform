@@ -3,6 +3,7 @@ package com.bank.banking_platform.auth.service;
 import com.bank.banking_platform.auth.dto.AuthResponse;
 import com.bank.banking_platform.auth.dto.LoginRequest;
 import com.bank.banking_platform.auth.dto.RegisterRequest;
+import com.bank.banking_platform.auth.dto.UserProfileUpdateRequest;
 import com.bank.banking_platform.auth.dto.UserResponse;
 import com.bank.banking_platform.auth.entity.Role;
 import com.bank.banking_platform.auth.entity.User;
@@ -10,6 +11,7 @@ import com.bank.banking_platform.auth.exception.AuthenticationException;
 import com.bank.banking_platform.auth.exception.DuplicateResourceException;
 import com.bank.banking_platform.auth.repository.UserRepository;
 import com.bank.banking_platform.auth.mapper.UserMapper;
+import com.bank.banking_platform.auth.security.CustomUserDetails;
 import com.bank.banking_platform.auth.security.JwtService;
 import java.time.Instant;
 import java.util.Locale;
@@ -122,6 +124,22 @@ public class AuthService {
     @Transactional(readOnly = true)
     public UserResponse getCurrentUser(User user) {
         return userMapper.toResponse(user);
+    }
+
+    /***
+     * Giriş yapmış kullanıcının profil bilgilerini (firstName, lastName) günceller.
+     * Sadece giriş yapmış kullanıcının kendi profiline erişebilir.
+     * @param request firstName ve/veya lastName güncelleme isteği
+     * @param userDetails giriş yapmış kullanıcının güvenlik detayları
+     * @return Güncellenmiş UserResponse
+     */
+    @Transactional
+    public UserResponse updateProfile(UserProfileUpdateRequest request, CustomUserDetails userDetails) {
+        User currentUser = userRepository.findById(userDetails.getId())
+            .orElseThrow(() -> new AuthenticationException("Kullanıcı bulunamadı."));
+        userMapper.toEntity(currentUser, request);
+        User updated = userRepository.save(currentUser);
+        return userMapper.toResponse(updated);
     }
 
     private AuthResponse issueTokens(User user) {

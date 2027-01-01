@@ -1,6 +1,7 @@
 package com.bank.banking_platform.auth.mapper;
 
 import com.bank.banking_platform.auth.dto.RegisterRequest;
+import com.bank.banking_platform.auth.dto.UserProfileUpdateRequest;
 import com.bank.banking_platform.auth.dto.UserResponse;
 import com.bank.banking_platform.auth.entity.User;
 import java.time.Instant;
@@ -43,6 +44,16 @@ public class UserMapper {
             .enabled(true)
             .accountNonLocked(true)
             .build();
+    }
+
+    public User toEntity(User existingUser, UserProfileUpdateRequest request) {
+        if (request.getFirstName() != null) {
+            existingUser.setFirstName(request.getFirstName());
+        }
+        if (request.getLastName() != null) {
+            existingUser.setLastName(request.getLastName());
+        }
+        return existingUser;
     }
 
     private String normalizeEmail(String email) {

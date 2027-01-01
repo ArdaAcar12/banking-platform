@@ -6,6 +6,7 @@ import com.bank.banking_platform.auth.dto.LoginRequest;
 import com.bank.banking_platform.auth.dto.LogoutRequest;
 import com.bank.banking_platform.auth.dto.RegisterRequest;
 import com.bank.banking_platform.auth.dto.RefreshRequest;
+import com.bank.banking_platform.auth.dto.UserProfileUpdateRequest;
 import com.bank.banking_platform.auth.dto.UserResponse;
 import com.bank.banking_platform.auth.entity.User;
 import com.bank.banking_platform.auth.exception.AuthenticationException;
@@ -28,6 +29,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -139,6 +141,26 @@ public class AuthController {
     public ResponseEntity<UserResponse> me(@AuthenticationPrincipal CustomUserDetails userDetails) {
         User currentUser = resolveCurrentUser(userDetails);
         return ResponseEntity.ok(authService.getCurrentUser(currentUser));
+    }
+
+    @Operation(
+        summary = "Profil güncelle",
+        description = "Giriş yapmış kullanıcının adını ve soyadını günceller."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Profil güncellendi",
+            content = @Content(schema = @Schema(implementation = UserResponse.class))),
+        @ApiResponse(responseCode = "400", description = "Geçersiz istek / doğrulama hatası",
+            content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "401", description = "Kimlik doğrulaması gerekli",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @PutMapping("/profile")
+    public ResponseEntity<UserResponse> updateProfile(
+            @Valid @RequestBody UserProfileUpdateRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        UserResponse response = authService.updateProfile(request, userDetails);
+        return ResponseEntity.ok(response);
     }
 
     private User resolveCurrentUser(CustomUserDetails userDetails) {
